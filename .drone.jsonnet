@@ -6,7 +6,7 @@ local node = '22-bookworm';
 local playwright = 'mcr.microsoft.com/playwright:v1.59.1-jammy';
 local python = '3.12-slim-bookworm';
 local debian = 'bookworm-slim';
-local platform = '26.12.01';
+local platform = '26.12.02';
 local store_publisher = 'stable-366';
 local distros = ['trixie', 'bookworm'];
 local snapd_hold = "mkdir -p /etc/systemd/system/snapd.service.d && printf '[Service]\\nExecStartPost=/bin/sh -c \"/usr/bin/snap set system refresh.hold=2099-01-01T00:00:00Z\"\\n' > /etc/systemd/system/snapd.service.d/disable-refresh.conf && exec /sbin/init";
