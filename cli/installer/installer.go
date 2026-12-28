@@ -124,6 +124,10 @@ func (i *Installer) UpdateConfigs() error {
 	if err != nil {
 		return err
 	}
+	lanDns, err := ReadLanDns("/etc/resolv.conf", domain)
+	if err != nil {
+		return err
+	}
 
 	variables := Variables{
 		App:           App,
@@ -142,6 +146,7 @@ func (i *Installer) UpdateConfigs() error {
 		MetricsPort:   MetricsPort,
 		GrpcPort:      GrpcPort,
 		DerpStunPort:  DerpStunPort,
+		LanDns:        lanDns,
 	}
 	if err := config.Generate(path.Join(i.appDir, "config"), i.configDir, variables); err != nil {
 		return err

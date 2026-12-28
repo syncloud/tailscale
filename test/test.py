@@ -22,6 +22,8 @@ HEADSCALE = '/snap/tailscale/current/bin/headscale.sh'
 SERVICES = ['headscale', 'tailscaled', 'backend']
 LAN_ADDRESS = '10.77.0.1'
 LAN_ROUTE = '10.77.0.0/24'
+LAN_DOMAIN = 'lan.test'
+LAN_NAMESERVER = '10.77.0.53'
 
 
 @pytest.fixture(scope="session")
@@ -76,6 +78,11 @@ def test_start(module_setup, device, app, domain, device_host):
 def test_activate_device(device):
     response = device.activate_custom()
     assert response.status_code == 200, response.text
+
+
+def test_lan_dns_on_device(device):
+    device.run_ssh('echo search {0} >> /etc/resolv.conf'.format(LAN_DOMAIN))
+    device.run_ssh('echo nameserver {0} >> /etc/resolv.conf'.format(LAN_NAMESERVER))
 
 
 def test_install(app_archive_path, device_host, device_session, device_password, domain):
@@ -181,6 +188,15 @@ def test_client_joins_with_key(device, app_domain):
     key = json.loads(device.run_ssh('{0} preauthkeys create --user {1} --expiration 1h -o json'.format(HEADSCALE, user[0]['id'])))['key']
     result = client('up', '--reset', '--login-server=https://{0}'.format(app_domain), '--authkey=' + key, '--hostname=ci', '--timeout=60s')
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_client_gets_lan_dns():
+    def check():
+        result = client('dns', 'status', '--all')
+        output = result.stdout + result.stderr
+        assert LAN_DOMAIN in output, output
+        assert LAN_NAMESERVER in output, output
+    retry(check, attempts=10)
 
 
 def device_ip(device, domain):

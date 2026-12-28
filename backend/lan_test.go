@@ -46,7 +46,7 @@ func TestLanRoutesAreThePrivateNetworksOfTheDefaultRouteInterface(t *testing.T) 
 		"eth0\t0001A8C0\t00000000\t0001\t0\t0\t0\t00FFFFFF\t0\t0\t0\n"+
 		"docker0\t000011AC\t00000000\t0001\t0\t0\t0\t0000FFFF\t0\t0\t0\n")
 	lan := NewLan(file, addrsOf(t, map[string][]string{
-		"eth0":    {"192.168.1.209/24", "2a0d:3344:2d9:1b00:21e:6ff:fe49:169e/64", "fd00::5/64"},
+		"eth0":    {"192.168.1.20/24", "2001:db8:1:2::20/64", "fd00::5/64"},
 		"docker0": {"172.17.0.1/16"},
 	}))
 	routes, err := lan.Routes()
@@ -70,7 +70,7 @@ func TestLanRoutesUseTheLowestMetricDefaultRoute(t *testing.T) {
 func TestLanRoutesSkipPublicAndCarrierGradeNatAddresses(t *testing.T) {
 	file := routeFile(t, "eth0\t00000000\t01020304\t0003\t0\t0\t0\t00000000\t0\t0\t0\n")
 	lan := NewLan(file, addrsOf(t, map[string][]string{
-		"eth0": {"54.70.47.240/20", "100.72.1.2/10"},
+		"eth0": {"203.0.113.7/24", "100.72.1.2/10"},
 	}))
 	routes, err := lan.Routes()
 	require.NoError(t, err)
