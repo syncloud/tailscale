@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -26,14 +27,18 @@ func NewNode(executor Executor, headscale, tailscale, loginServer, hostname stri
 	}
 }
 
-func (n *Node) Ensure() error {
+func (n *Node) Ensure(routes []string) error {
 	running, err := n.running()
 	if err != nil {
 		return err
 	}
 	if running {
-		return nil
+		return n.advertise(routes)
 	}
+	return n.join(routes)
+}
+
+func (n *Node) join(routes []string) error {
 	userId, err := n.deviceUser()
 	if err != nil {
 		return err
@@ -52,9 +57,33 @@ func (n *Node) Ensure() error {
 		"--hostname="+n.hostname,
 		"--accept-dns=false",
 		"--netfilter-mode=off",
+		"--advertise-routes="+strings.Join(routes, ","),
 		"--timeout=60s",
 	)
 	return err
+}
+
+func (n *Node) advertise(routes []string) error {
+	nodes, err := HeadscaleNodes(n.executor, n.headscale)
+	if err != nil {
+		return err
+	}
+	index := slices.IndexFunc(nodes, func(node HeadscaleNode) bool { return node.IsDevice(n.hostname) })
+	if index < 0 {
+		return fmt.Errorf("no headscale node for %s", n.hostname)
+	}
+	node := nodes[index]
+	if !sameRoutes(node.AvailableRoutes, routes) {
+		_, err := n.executor.Run(n.tailscale, "set", "--advertise-routes="+strings.Join(routes, ","))
+		if err != nil {
+			return err
+		}
+	}
+	if !sameRoutes(node.ApprovedRoutes, routes) {
+		_, err := n.executor.Run(n.headscale, "nodes", "approve-routes", "--identifier", fmt.Sprint(node.Id), "--routes", strings.Join(routes, ","))
+		return err
+	}
+	return nil
 }
 
 func (n *Node) Ips() ([]string, error) {
@@ -100,4 +129,8 @@ func (n *Node) deviceUser() (uint64, error) {
 		return 0, fmt.Errorf("headscale user create: %w: %s", err, output)
 	}
 	return created.Id, nil
+}
+
+func sameRoutes(left, right []string) bool {
+	return slices.Equal(slices.Sorted(slices.Values(left)), slices.Sorted(slices.Values(right)))
 }

@@ -77,19 +77,11 @@ func (d *Devices) Remove(id uint64) error {
 }
 
 func (d *Devices) isSelf(node HeadscaleNode) bool {
-	return node.User.Name == DeviceUser && node.Name == d.hostname
+	return node.IsDevice(d.hostname)
 }
 
 func (d *Devices) nodes() ([]HeadscaleNode, error) {
-	output, err := d.executor.Run(d.headscale, "nodes", "list", "-o", "json")
-	if err != nil {
-		return nil, err
-	}
-	var nodes []HeadscaleNode
-	if err := json.Unmarshal(output, &nodes); err != nil {
-		return nil, fmt.Errorf("headscale nodes: %w: %s", err, output)
-	}
-	return nodes, nil
+	return HeadscaleNodes(d.executor, d.headscale)
 }
 
 func (d *Devices) peers() []PeerStatus {
