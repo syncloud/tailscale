@@ -20,6 +20,8 @@ CLIENT_SOCKET = join(CLIENT_STATE, 'tailscaled.sock')
 SOCKS_PORT = 1055
 HEADSCALE = '/snap/tailscale/current/bin/headscale.sh'
 SERVICES = ['headscale', 'tailscaled', 'backend']
+LAN_ADDRESS = '10.77.0.1'
+LAN_ROUTE = '10.77.0.0/24'
 
 
 @pytest.fixture(scope="session")
@@ -220,6 +222,32 @@ def test_client_reaches_device_through_tunnel(device, domain, app_domain):
 
     def check():
         response = tunnel.https_get(SOCKS_PORT, ip, 443, app_domain, '/health')
+        assert response.startswith('HTTP/1.1 200'), response
+        assert '"pass"' in response, response
+    retry(check, attempts=10)
+
+
+def test_device_advertises_lan(device, domain):
+    device.run_ssh('ip addr add {0}/24 dev eth0'.format(LAN_ADDRESS))
+    hostname = domain.split('.')[0]
+
+    def check():
+        nodes = json.loads(device.run_ssh('{0} nodes list -o json'.format(HEADSCALE)))
+        node = [n for n in nodes if n['name'] == hostname][0]
+        assert LAN_ROUTE in node.get('available_routes', []), node
+        assert LAN_ROUTE in node.get('approved_routes', []), node
+    retry(check)
+
+
+def test_client_reaches_lan_through_device(app_domain):
+    result = client('set', '--accept-routes')
+    assert result.returncode == 0, result.stdout + result.stderr
+
+    def check():
+        try:
+            response = tunnel.https_get(SOCKS_PORT, LAN_ADDRESS, 443, app_domain, '/health')
+        except OSError as e:
+            raise AssertionError(e)
         assert response.startswith('HTTP/1.1 200'), response
         assert '"pass"' in response, response
     retry(check, attempts=10)

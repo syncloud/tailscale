@@ -35,9 +35,10 @@ func main() {
 	executor := &ShellExecutor{}
 	node := NewNode(executor, config.Headscale, config.Tailscale, config.HeadscaleUrl, config.Hostname)
 	records := NewRecords(config.Records, config.Domain, config.SnapDir)
+	lan := NewLan("/proc/net/route", InterfaceAddrs)
 	go func() {
 		for {
-			syncDevice(node, records)
+			syncDevice(node, lan, records)
 			time.Sleep(30 * time.Second)
 		}
 	}()
@@ -56,8 +57,13 @@ func main() {
 	log.Fatal(router.Start(config.Socket))
 }
 
-func syncDevice(node *Node, records *Records) {
-	if err := node.Ensure(); err != nil {
+func syncDevice(node *Node, lan *Lan, records *Records) {
+	routes, err := lan.Routes()
+	if err != nil {
+		log.Printf("lan routes: %v", err)
+		return
+	}
+	if err := node.Ensure(routes); err != nil {
 		log.Printf("device node: %v", err)
 		return
 	}
