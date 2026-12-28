@@ -17,4 +17,5 @@ type Variables struct {
 	MetricsPort   int
 	GrpcPort      int
 	DerpStunPort  int
+	LanDns        LanDns
 }

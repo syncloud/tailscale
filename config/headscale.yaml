@@ -60,7 +60,20 @@ dns:
         - 9.9.9.9
         - 2606:4700:4700::1111
         - 2620:fe::fe
+{{- range .LanDns.Domains }}
+      {{ . }}:
+{{- range $.LanDns.Nameservers }}
+        - {{ . }}
+{{- end }}
+{{- end }}
+{{- if .LanDns.Domains }}
+  search_domains:
+{{- range .LanDns.Domains }}
+    - {{ . }}
+{{- end }}
+{{- else }}
   search_domains: []
+{{- end }}
   extra_records_path: {{ .DataDir }}/extra-records.json
 
 unix_socket: {{ .DataDir }}/headscale/headscale.sock

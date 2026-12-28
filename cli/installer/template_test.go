@@ -12,9 +12,8 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-func TestTemplatesRender(t *testing.T) {
-	out := t.TempDir()
-	variables := Variables{
+func testVariables() Variables {
+	return Variables{
 		App:           App,
 		AppDir:        "/snap/tailscale/current",
 		CommonDir:     "/var/snap/tailscale/common",
@@ -32,6 +31,32 @@ func TestTemplatesRender(t *testing.T) {
 		GrpcPort:      GrpcPort,
 		DerpStunPort:  DerpStunPort,
 	}
+}
+
+func renderHeadscaleDns(t *testing.T, variables Variables) map[string]any {
+	out := t.TempDir()
+	require.NoError(t, config.Generate("../../config", out, variables))
+	headscale := map[string]any{}
+	content, err := os.ReadFile(path.Join(out, "headscale.yaml"))
+	require.NoError(t, err)
+	require.NoError(t, yaml.Unmarshal(content, &headscale))
+	return headscale["dns"].(map[string]any)
+}
+
+func TestTemplatesRenderLanDns(t *testing.T) {
+	variables := testVariables()
+	variables.LanDns = LanDns{Domains: []string{"home.arpa", "lan"}, Nameservers: []string{"192.168.1.1", "192.168.1.2"}}
+	dns := renderHeadscaleDns(t, variables)
+	split := dns["nameservers"].(map[string]any)["split"].(map[string]any)
+	assert.Equal(t, []any{"1.1.1.1", "9.9.9.9", "2606:4700:4700::1111", "2620:fe::fe"}, split["device.syncloud.it"])
+	assert.Equal(t, []any{"192.168.1.1", "192.168.1.2"}, split["home.arpa"])
+	assert.Equal(t, []any{"192.168.1.1", "192.168.1.2"}, split["lan"])
+	assert.Equal(t, []any{"home.arpa", "lan"}, dns["search_domains"])
+}
+
+func TestTemplatesRender(t *testing.T) {
+	out := t.TempDir()
+	variables := testVariables()
 	require.NoError(t, config.Generate("../../config", out, variables))
 
 	headscale := map[string]any{}
@@ -41,6 +66,8 @@ func TestTemplatesRender(t *testing.T) {
 	assert.Equal(t, "https://tailscale.device.syncloud.it", headscale["server_url"])
 	split := headscale["dns"].(map[string]any)["nameservers"].(map[string]any)["split"].(map[string]any)
 	assert.Equal(t, []any{"1.1.1.1", "9.9.9.9", "2606:4700:4700::1111", "2620:fe::fe"}, split["device.syncloud.it"])
+	assert.Len(t, split, 1)
+	assert.Equal(t, []any{}, headscale["dns"].(map[string]any)["search_domains"])
 
 	derp := map[string]any{}
 	content, err = os.ReadFile(path.Join(out, "derp.yaml"))
